@@ -277,6 +277,58 @@ fn normal_depth_reports_no_bracket_when_the_section_is_too_small() {
 }
 
 #[test]
+fn normal_depth_brackets_up_to_max_depth_itself() {
+    // The bracket doubles from 0.1 m, so the trial depths are 0.1, 0.2, 0.4 m.
+    // With a 0.15 m search limit the solver must still try 0.15 m, which
+    // carries the discharge of a 0.12 m deep flow, instead of giving up after
+    // 0.1 m.
+    let section = Rectangle::new(Length::new(1.0).unwrap());
+    let n = ManningN::new(0.025).unwrap();
+    let s = Slope::new(0.0004).unwrap();
+    let q = uniform_flow(&section, Length::new(0.12).unwrap(), n, s)
+        .unwrap()
+        .discharge;
+    let options = NormalDepthOptions {
+        max_depth: 0.15,
+        ..NormalDepthOptions::default()
+    };
+    let solved = normal_depth(&section, q, n, s, options).unwrap();
+    assert!(close(solved.depth.value(), 0.12, 1e-5));
+}
+
+#[test]
+fn normal_depth_stops_when_the_bracket_cannot_narrow_any_further() {
+    // A tolerance far below the spacing of f64 values near 1 m can never be
+    // met. Once the bracket is two adjacent floats, every further step is
+    // wasted, so the solver must report DidNotConverge after a few dozen
+    // steps, not after the ten million it was allowed.
+    let section = Trapezoid::new(Length::new(2.0).unwrap(), SideSlope::new(1.5).unwrap());
+    let options = NormalDepthOptions {
+        tolerance: 1e-300,
+        max_iterations: 10_000_000,
+        ..NormalDepthOptions::default()
+    };
+    let result = normal_depth(
+        &section,
+        Discharge::new(2.0).unwrap(),
+        ManningN::new(0.025).unwrap(),
+        Slope::new(0.0004).unwrap(),
+        options,
+    );
+    match result {
+        Err(KpError::DidNotConverge {
+            routine,
+            iterations,
+            ..
+        }) => {
+            assert_eq!(routine, "normal_depth");
+            assert!(iterations < 200, "ran {iterations} iterations");
+        }
+        other => panic!("expected DidNotConverge, got {other:?}"),
+    }
+}
+
+#[test]
 fn froude_number_matches_hand_calculation() {
     // V = 0.6 m/s, D = 0.8 m: Fr = 0.6 / sqrt(9.81 × 0.8) = 0.6 / 2.8014282
     //    = 0.2141765

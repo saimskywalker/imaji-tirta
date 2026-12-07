@@ -1,6 +1,6 @@
 [package]
 name = "imaji-tirta"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.75"
 license = "MIT"
@@ -10,6 +10,8 @@ description = "Indonesian irrigation design calculations (Kriteria Perencanaan K
 readme = "README.md"
 keywords = ["irrigation", "irigasi", "hydraulics", "civil-engineering", "indonesia"]
 categories = ["science", "mathematics"]
+# Only what a user of the library needs; CI and contributor files stay in git.
+include = ["/src", "/examples", "/tests", "/README.md", "/CHANGELOG.md", "/LICENSE-MIT"]
 
 [lints.rust]
 missing_docs = "warn"

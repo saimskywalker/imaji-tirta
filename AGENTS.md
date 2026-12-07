@@ -8,19 +8,34 @@ breaks one cannot be merged.
 ## What imaji-tirta is
 
 A Rust library of irrigation design calculations following the Indonesian
-Kriteria Perencanaan KP-01 to KP-07: uniform flow and normal depth
-(`src/uniform_flow.rs`), section geometry (`src/section.rs`), freeboard
-(`src/freeboard.rs`), canal design (`src/design.rs`), water requirement
-(`src/water.rs`), tertiary blocks (`src/tertiary.rs`), weirs, gates and drops
-(`src/structures.rs`) and culverts and siphons (`src/conduit.rs`). Every
-quantity is a newtype (`src/units.rs`); every error is a `KpError`
-(`src/error.rs`). It is in maintenance, as a library only.
+Kriteria Perencanaan KP-01 to KP-07. It is in incubation as a library: new KP
+procedures are welcome, one per accepted issue; the browser calculator (the
+`web` issues) is on hold, so do not start on it.
+
+The source is layered. A folder imports only from itself and the folders
+above it in this table; `tests/architecture.rs` checks that, and that nothing
+in `src/` does I/O, prints, panics or adds a dependency (checked by CI):
+
+| Folder | Holds | Public modules |
+|---|---|---|
+| `src/foundation/` | unit newtypes, `KpError`, the `Check` record | `units`, `error`, `check` |
+| `src/canal/` | KP-03: section geometry, uniform flow and normal depth, freeboard, canal design | `section`, `uniform_flow`, `freeboard`, `design` |
+| `src/planning/` | KP-01 and KP-07: water requirement, short supply, tertiary blocks | `water`, `tertiary` |
+| `src/works/` | KP-02 and KP-04: weirs, gates, drops, culverts and siphons | `structures`, `conduit` |
+| `src/report/` | the `Display` impls that print multi-line calculation reports | none |
+
+`src/lib.rs` re-exports each module at the crate root, so callers write
+`imaji_tirta::design`, never the folder name. A new module goes in the folder
+of its KP part (critical depth and tractive force belong in `src/canal/`),
+is declared in that folder's `mod.rs`, and is added to the `pub use` lines in
+`src/lib.rs` and to `OWNERS` in `tests/architecture.rs`. A multi-line report
+for a new result type goes in `src/report/`.
 
 Read before you touch:
 
-- any calculation: "Things to be careful with" in CONTRIBUTING.md and "Design
-  rules" in README.md.
-- units: "Unit convention" in README.md and `src/units.rs`, which holds the
+- any calculation: "Things to be careful with" in CONTRIBUTING.md and "How it
+  behaves" under "Usage" in README.md.
+- units: "Units" in README.md and `src/foundation/units.rs`, which holds the
   only mm/day to l/s/ha conversion (`MM_PER_DAY_TO_LPS_PER_HA`).
 - tests: `tests/design.rs`, `tests/hydraulics.rs`, `tests/structures.rs` and
   `tests/water.rs`, with the hand calculations in the comments.

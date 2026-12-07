@@ -100,19 +100,27 @@
 //! # Ok::<(), imaji_tirta::KpError>(())
 //! ```
 
-pub mod check;
-pub mod conduit;
-pub mod design;
-pub mod error;
-pub mod freeboard;
-pub mod section;
-pub mod structures;
-pub mod tertiary;
-pub mod uniform_flow;
-pub mod units;
-pub mod water;
+// The source tree is layered, lowest first: foundation, canal, planning,
+// works, report. A folder imports only from itself and the layers before it;
+// `tests/architecture.rs` checks that. The public module paths stay flat
+// (`imaji_tirta::design`, `imaji_tirta::units`, ...).
+mod canal;
+mod foundation;
+mod planning;
+mod report;
+mod works;
+
+pub use canal::{design, freeboard, section, uniform_flow};
+pub use foundation::{check, error, units};
+pub use planning::{tertiary, water};
+pub use works::{conduit, structures};
 
 pub use error::{KpError, Result};
+
+// Runs the Rust examples in README.md as doctests, so they cannot go stale.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
 
 /// Acceleration due to gravity, m/s².
 ///

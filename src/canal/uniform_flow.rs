@@ -283,17 +283,19 @@ pub struct NormalDepthSolution {
 /// iteration limit and the search range.
 ///
 /// The bracket is found by starting at `min_depth` and doubling an upper trial
-/// depth until the section carries at least the target discharge. If that does
-/// not happen below `max_depth` the function returns [`KpError::NoBracket`],
-/// meaning the section is too small or the slope too flat for the discharge.
+/// depth, with `max_depth` itself as the last trial, until the section carries
+/// at least the target discharge. If that does not happen at or below
+/// `max_depth` the function returns [`KpError::NoBracket`], meaning the
+/// section is too small or the slope too flat for the discharge.
 ///
 /// # Errors
 ///
 /// - [`KpError::NotPositive`] if the slope, roughness or discharge is zero.
 /// - [`KpError::NoBracket`] if no depth below `max_depth` carries the discharge.
 /// - [`KpError::DidNotConverge`] if the iteration limit is reached before the
-///   bracket is narrower than the tolerance. The function never returns an
-///   unconverged answer.
+///   bracket is narrower than the tolerance, or the bracket stops narrowing
+///   because the tolerance is finer than `f64` can resolve. The function never
+///   returns an unconverged answer.
 ///
 /// # Disclaimer
 ///
@@ -361,26 +363,30 @@ pub fn normal_depth(
         return finish(section, roughness, slope, low, target_q, 0, 0.0);
     }
 
-    // Bracket by doubling.
-    let mut high = (low * 2.0).max(0.1);
+    // Bracket by doubling, trying max_depth itself as the last trial depth.
+    let mut high = (low * 2.0).max(0.1).min(max_depth);
     loop {
-        if high > max_depth {
+        if discharge_at(high)? >= target_q {
+            break;
+        }
+        if high >= max_depth {
             return Err(KpError::NoBracket {
                 routine: ROUTINE,
                 search_limit: max_depth,
             });
         }
-        if discharge_at(high)? >= target_q {
-            break;
-        }
-        high *= 2.0;
+        high = (high * 2.0).min(max_depth);
     }
 
     // Bisect.
     let mut iterations = 0u32;
     while iterations < options.max_iterations {
-        iterations += 1;
         let mid = 0.5 * (low + high);
+        if mid <= low || mid >= high {
+            // The bracket is two adjacent floats and cannot narrow further.
+            break;
+        }
+        iterations += 1;
         if discharge_at(mid)? < target_q {
             low = mid;
         } else {

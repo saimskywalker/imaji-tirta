@@ -376,74 +376,6 @@ pub struct DiversionRequirement {
     pub tertiary_offtake_discharge: Discharge,
 }
 
-impl fmt::Display for DiversionRequirement {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        writeln!(f, "Diversion requirement, KP-01 efficiency chain")?;
-        writeln!(
-            f,
-            "  irrigated area              {:>10.1} ha",
-            self.area.value()
-        )?;
-        writeln!(
-            f,
-            "  net field requirement NFR   {:>10.3} mm/day",
-            self.net_field_requirement.value()
-        )?;
-        writeln!(
-            f,
-            "  tertiary efficiency         {:>10.3}",
-            self.efficiency.tertiary.value()
-        )?;
-        writeln!(
-            f,
-            "  at tertiary offtake         {:>10.3} mm/day",
-            self.at_tertiary_offtake.value()
-        )?;
-        writeln!(
-            f,
-            "  secondary efficiency        {:>10.3}",
-            self.efficiency.secondary.value()
-        )?;
-        writeln!(
-            f,
-            "  at secondary head           {:>10.3} mm/day",
-            self.at_secondary_head.value()
-        )?;
-        writeln!(
-            f,
-            "  primary efficiency          {:>10.3}",
-            self.efficiency.primary.value()
-        )?;
-        writeln!(
-            f,
-            "  diversion requirement DR    {:>10.3} mm/day",
-            self.at_intake.value()
-        )?;
-        writeln!(
-            f,
-            "  overall efficiency          {:>10.3}",
-            self.overall_efficiency
-        )?;
-        writeln!(
-            f,
-            "  unit discharge at intake    {:>10.3} l/s/ha",
-            self.unit_discharge_lps_per_ha
-        )?;
-        writeln!(
-            f,
-            "  intake discharge            {:>10.3} m³/s ({:.1} l/s)",
-            self.intake_discharge.value(),
-            self.intake_discharge.as_litres_per_second()
-        )?;
-        write!(
-            f,
-            "  tertiary offtake discharge  {:>10.3} m³/s ({:.1} l/s)",
-            self.tertiary_offtake_discharge.value(),
-            self.tertiary_offtake_discharge.as_litres_per_second()
-        )
-    }
-}
-
 /// Carries a net field requirement up the efficiency chain to the intake.
 ///
 /// Each stage divides by its efficiency, so the requirement grows going
@@ -452,8 +384,10 @@ impl fmt::Display for DiversionRequirement {
 ///
 /// # Errors
 ///
-/// Returns [`crate::KpError`] if the area is zero or a division produces a non
-/// finite value.
+/// Returns [`crate::KpError`] if the area is zero, if an efficiency is not
+/// above 0 and at most 1 (the fields are public, so a chain can be built
+/// without [`EfficiencyChain::new`]), or if a division produces a non finite
+/// value.
 ///
 /// # Disclaimer
 ///
@@ -488,6 +422,11 @@ pub fn diversion_requirement(
     area: Hectares,
 ) -> Result<DiversionRequirement> {
     positive("area", area.value())?;
+    EfficiencyChain::new(
+        efficiency.tertiary.value(),
+        efficiency.secondary.value(),
+        efficiency.primary.value(),
+    )?;
     let nfr = net_field_requirement.value();
     let at_tertiary = DepthRate::new(guard_result(
         "at_tertiary_offtake",
@@ -607,7 +546,9 @@ pub struct ShortSupply {
 /// # Errors
 ///
 /// Returns [`crate::KpError::NotPositive`] if the required discharge or the
-/// planned area is zero.
+/// planned area is zero, and [`crate::KpError::NotFinite`] or
+/// [`crate::KpError::OutOfRange`] if a rotation threshold is not a number
+/// between 0 and 1, or is above the threshold before it.
 ///
 /// # Disclaimer
 ///
@@ -641,12 +582,25 @@ pub fn assess_short_supply(
 ) -> Result<ShortSupply> {
     let required_value = positive("required_discharge", required.value())?;
     positive("planned_area", planned_area.value())?;
+    let continuous = in_range("continuous_above", criteria.continuous_above, 0.0, 1.0)?;
+    let two_groups = in_range(
+        "two_groups_above",
+        criteria.two_groups_above,
+        0.0,
+        continuous,
+    )?;
+    let three_groups = in_range(
+        "three_groups_above",
+        criteria.three_groups_above,
+        0.0,
+        two_groups,
+    )?;
     let k = guard_result("k_factor", available.value() / required_value)?.min(1.0);
-    let mode = if k >= criteria.continuous_above {
+    let mode = if k >= continuous {
         SupplyMode::Continuous
-    } else if k >= criteria.two_groups_above {
+    } else if k >= two_groups {
         SupplyMode::Rotation { groups: 2 }
-    } else if k >= criteria.three_groups_above {
+    } else if k >= three_groups {
         SupplyMode::Rotation { groups: 3 }
     } else {
         SupplyMode::Insufficient

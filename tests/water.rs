@@ -165,6 +165,37 @@ fn the_efficiency_chain_rejects_impossible_efficiencies() {
 }
 
 #[test]
+fn diversion_requirement_rejects_a_chain_built_outside_zero_to_one() {
+    // The fields are public, so a chain can be built without
+    // EfficiencyChain::new. An efficiency above 1 would shrink the demand
+    // instead of raising it, and zero would divide by zero.
+    let nfr = DepthRate::new(1.30).unwrap();
+    let area = Hectares::new(1250.0).unwrap();
+    let above_one = EfficiencyChain {
+        tertiary: Ratio::new(1.5).unwrap(),
+        ..EfficiencyChain::default()
+    };
+    assert!(matches!(
+        diversion_requirement(nfr, above_one, area),
+        Err(KpError::OutOfRange {
+            parameter: "tertiary_efficiency",
+            ..
+        })
+    ));
+    let zero = EfficiencyChain {
+        primary: Ratio::new(0.0).unwrap(),
+        ..EfficiencyChain::default()
+    };
+    assert!(matches!(
+        diversion_requirement(nfr, zero, area),
+        Err(KpError::NotPositive {
+            parameter: "primary_efficiency",
+            ..
+        })
+    ));
+}
+
+#[test]
 fn diversion_requirement_matches_hand_calculation() {
     // NFR = 1.30 mm/day, efficiencies 0.80 / 0.90 / 0.90, area 1 250 ha
     // At the tertiary offtake: 1.30 / 0.80         = 1.6250000 mm/day
@@ -275,6 +306,56 @@ fn the_supply_mode_follows_the_rotation_thresholds() {
     assert_eq!(modes(0.65), SupplyMode::Rotation { groups: 2 });
     assert_eq!(modes(0.50), SupplyMode::Rotation { groups: 3 });
     assert_eq!(modes(0.30), SupplyMode::Insufficient);
+}
+
+#[test]
+fn short_supply_rejects_rotation_thresholds_that_cannot_be_compared() {
+    let assess = |criteria: RotationCriteria| {
+        assess_short_supply(
+            Discharge::new(0.5).unwrap(),
+            Discharge::new(1.0).unwrap(),
+            Hectares::new(500.0).unwrap(),
+            criteria,
+        )
+    };
+    // NaN compares false with everything, which used to report every supply
+    // as insufficient.
+    let not_a_number = RotationCriteria {
+        continuous_above: f64::NAN,
+        ..RotationCriteria::default()
+    };
+    assert!(matches!(
+        assess(not_a_number),
+        Err(KpError::NotFinite {
+            parameter: "continuous_above",
+            ..
+        })
+    ));
+    // k never exceeds 1, so a threshold above 1 can never be reached.
+    let above_one = RotationCriteria {
+        continuous_above: 1.2,
+        ..RotationCriteria::default()
+    };
+    assert!(matches!(
+        assess(above_one),
+        Err(KpError::OutOfRange {
+            parameter: "continuous_above",
+            ..
+        })
+    ));
+    // Thresholds out of order make the rotation bands unreachable.
+    let reversed = RotationCriteria {
+        continuous_above: 0.40,
+        two_groups_above: 0.60,
+        three_groups_above: 0.80,
+    };
+    assert!(matches!(
+        assess(reversed),
+        Err(KpError::OutOfRange {
+            parameter: "two_groups_above",
+            ..
+        })
+    ));
 }
 
 #[test]
