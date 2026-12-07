@@ -26,8 +26,6 @@
 //! Block layout is decided on the ground, against topography, land ownership
 //! and the existing tertiary network, not by arithmetic alone.
 
-use std::fmt;
-
 use crate::check::{Check, CheckList};
 use crate::error::{positive, Result};
 use crate::units::{guard_result, Hectares, Length};
@@ -93,53 +91,6 @@ impl TertiaryBlock {
     /// Returns true when no check failed.
     pub fn all_checks_pass(&self) -> bool {
         self.checks.all_pass()
-    }
-}
-
-impl fmt::Display for TertiaryBlock {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        writeln!(
-            f,
-            "Tertiary block (petak tersier) assessment, KP-01 and KP-07"
-        )?;
-        writeln!(
-            f,
-            "  block area                  {:>10.1} ha",
-            self.area.value()
-        )?;
-        writeln!(
-            f,
-            "  tertiary channel length     {:>10.0} m",
-            self.tertiary_channel_length.value()
-        )?;
-        writeln!(
-            f,
-            "  longest quaternary channel  {:>10.0} m",
-            self.quaternary_channel_length.value()
-        )?;
-        writeln!(
-            f,
-            "  quaternary blocks required  {:>10}",
-            self.quaternary_blocks
-        )?;
-        writeln!(
-            f,
-            "  mean quaternary block area  {:>10.2} ha",
-            self.mean_quaternary_area.value()
-        )?;
-        writeln!(f, "Checks")?;
-        for check in &self.checks {
-            writeln!(f, "  {check}")?;
-        }
-        write!(
-            f,
-            "Overall: {}",
-            if self.all_checks_pass() {
-                "all checks pass"
-            } else {
-                "one or more checks FAIL, see above"
-            }
-        )
     }
 }
 

@@ -24,8 +24,29 @@ cargo doc --no-deps
 ```
 
 CI runs exactly these four on `ubuntu-latest` with the stable toolchain.
+The crate also has to build on Rust 1.75 (`rust-version` in `Cargo.toml`),
+which CI does not check, so do not use newer language or library features.
 Warnings are denied, and that includes `missing_docs`: a new public item
 without a doc comment fails the build.
+
+## Where code goes
+
+The source is split by KP part, and each folder may only use the folders
+before it in this list:
+
+- `src/foundation/`: unit types, `KpError` and the `Check` record.
+- `src/canal/`: KP-03 open channels (sections, uniform flow, freeboard,
+  canal design). Critical depth and tractive force go here.
+- `src/planning/`: KP-01 and KP-07 water requirement and tertiary blocks.
+- `src/works/`: KP-02 and KP-04 weirs, gates, drops, culverts and siphons.
+- `src/report/`: the `Display` impls that print multi-line calculation
+  reports.
+
+Public paths stay flat: a new module is declared in its folder's `mod.rs` and
+re-exported in `src/lib.rs`, so callers write `imaji_tirta::<module>`.
+`tests/architecture.rs` checks the import direction, and fails if code in
+`src/` does I/O, prints, panics or adds a dependency. When you add a module,
+add it to `OWNERS` in that test.
 
 ## Pull requests
 

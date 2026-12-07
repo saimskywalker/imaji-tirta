@@ -201,77 +201,6 @@ impl ConduitHeadLoss {
     }
 }
 
-impl fmt::Display for ConduitHeadLoss {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        writeln!(f, "Culvert or siphon head loss, KP-04, barrel running full")?;
-        writeln!(f, "  barrel                 {}", self.barrel)?;
-        writeln!(
-            f,
-            "  discharge Q            {:>9.4} m³/s",
-            self.discharge.value()
-        )?;
-        writeln!(f, "  barrel length L        {:>9.2} m", self.length.value())?;
-        writeln!(
-            f,
-            "  flow area A            {:>9.4} m²",
-            self.flow_area.value()
-        )?;
-        writeln!(
-            f,
-            "  hydraulic radius R     {:>9.4} m",
-            self.hydraulic_radius.value()
-        )?;
-        writeln!(
-            f,
-            "  velocity V             {:>9.3} m/s",
-            self.velocity.value()
-        )?;
-        writeln!(
-            f,
-            "  velocity head V²/2g    {:>9.4} m",
-            self.velocity_head.value()
-        )?;
-        writeln!(
-            f,
-            "  entry loss             {:>9.4} m",
-            self.entry_loss.value()
-        )?;
-        writeln!(
-            f,
-            "  bend loss              {:>9.4} m",
-            self.bend_loss.value()
-        )?;
-        writeln!(
-            f,
-            "  friction loss          {:>9.4} m",
-            self.friction_loss.value()
-        )?;
-        writeln!(
-            f,
-            "  exit loss              {:>9.4} m",
-            self.exit_loss.value()
-        )?;
-        writeln!(
-            f,
-            "  total head loss H      {:>9.4} m",
-            self.total_head_loss.value()
-        )?;
-        writeln!(f, "Checks")?;
-        for check in &self.checks {
-            writeln!(f, "  {check}")?;
-        }
-        write!(
-            f,
-            "Overall: {}",
-            if self.all_checks_pass() {
-                "all checks pass"
-            } else {
-                "one or more checks FAIL, see above"
-            }
-        )
-    }
-}
-
 /// What the caller supplies to [`conduit_head_loss`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ConduitInput {
@@ -422,7 +351,9 @@ pub struct BarrelSizing {
 ///
 /// - [`KpError::NoBracket`] if even the largest diameter considered cannot meet
 ///   the allowance.
-/// - [`KpError::DidNotConverge`] if the iteration limit is reached first.
+/// - [`KpError::DidNotConverge`] if the iteration limit is reached first, or
+///   the bracket stops narrowing because the tolerance is finer than `f64` can
+///   resolve.
 ///
 /// # Disclaimer
 ///
@@ -505,8 +436,12 @@ pub fn size_circular_barrel(
 
     let mut iterations = 0u32;
     while iterations < options.max_iterations {
-        iterations += 1;
         let mid = 0.5 * (low + high);
+        if mid <= low || mid >= high {
+            // The bracket is two adjacent floats and cannot narrow further.
+            break;
+        }
+        iterations += 1;
         if loss_at(mid)?.total_head_loss.value() > allowance {
             low = mid;
         } else {

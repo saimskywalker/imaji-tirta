@@ -22,8 +22,6 @@
 //! head, submergence and approach conditions it was calibrated for, and the
 //! result must be checked against the governing criteria.
 
-use std::fmt;
-
 use crate::error::{in_range, non_negative, positive, Result};
 use crate::units::{guard_result, Area, Discharge, Length, Ratio, Velocity};
 use crate::GRAVITY;
@@ -568,63 +566,6 @@ pub struct StraightDrop {
     pub basin_length: Length,
     /// Energy dissipated in the jump, m.
     pub energy_loss: Length,
-}
-
-impl fmt::Display for StraightDrop {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        writeln!(f, "Straight drop structure, KP-04 basic case")?;
-        writeln!(
-            f,
-            "  unit discharge q       {:>9.4} m³/s per m",
-            self.unit_discharge
-        )?;
-        writeln!(
-            f,
-            "  drop height dz         {:>9.3} m",
-            self.drop_height.value()
-        )?;
-        writeln!(
-            f,
-            "  critical depth yc      {:>9.3} m",
-            self.critical_depth.value()
-        )?;
-        writeln!(f, "  drop number D          {:>9.5}", self.drop_number)?;
-        writeln!(
-            f,
-            "  nappe length Ld        {:>9.3} m",
-            self.nappe_length.value()
-        )?;
-        writeln!(
-            f,
-            "  pool depth yp          {:>9.3} m",
-            self.pool_depth.value()
-        )?;
-        writeln!(
-            f,
-            "  toe depth y1           {:>9.3} m",
-            self.toe_depth.value()
-        )?;
-        writeln!(
-            f,
-            "  sequent depth y2       {:>9.3} m",
-            self.sequent_depth.value()
-        )?;
-        writeln!(
-            f,
-            "  jump length            {:>9.3} m",
-            self.jump_length.value()
-        )?;
-        writeln!(
-            f,
-            "  basin length           {:>9.3} m",
-            self.basin_length.value()
-        )?;
-        write!(
-            f,
-            "  energy loss            {:>9.3} m",
-            self.energy_loss.value()
-        )
-    }
 }
 
 /// Sizes a straight drop structure by the Rand relations, the basic case KP-04

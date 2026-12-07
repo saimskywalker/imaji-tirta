@@ -391,6 +391,36 @@ fn barrel_sizing_finds_the_smallest_diameter_within_the_allowance() {
 }
 
 #[test]
+fn barrel_sizing_stops_when_the_bracket_cannot_narrow_any_further() {
+    // As for normal depth: a tolerance below the f64 spacing cannot be met,
+    // and the search must say so within a few dozen steps.
+    let result = size_circular_barrel(
+        Discharge::new(0.60).unwrap(),
+        Length::new(24.0).unwrap(),
+        ManningN::new(0.014).unwrap(),
+        LossCoefficients::new(0.5, 1.0, 0.0).unwrap(),
+        Length::new(0.20).unwrap(),
+        VelocityLimits::default(),
+        BarrelSizingOptions {
+            tolerance: 1e-300,
+            max_iterations: 10_000_000,
+            ..BarrelSizingOptions::default()
+        },
+    );
+    match result {
+        Err(KpError::DidNotConverge {
+            routine,
+            iterations,
+            ..
+        }) => {
+            assert_eq!(routine, "size_circular_barrel");
+            assert!(iterations < 200, "ran {iterations} iterations");
+        }
+        other => panic!("expected DidNotConverge, got {other:?}"),
+    }
+}
+
+#[test]
 fn barrel_sizing_reports_no_bracket_when_the_allowance_cannot_be_met() {
     // A 200 m barrel carrying 3 m³/s cannot lose less than 1 mm of head at any
     // diameter up to 1.0 m.
